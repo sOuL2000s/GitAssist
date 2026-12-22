@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitAssist</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f4e79'/%3E%3Cpath d='M22 22v20M22 34c0-6 20-4 20-10' stroke='%23f5f1e8' stroke-width='4' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='22' cy='18' r='6' fill='%23c8962e'/%3E%3Ccircle cx='22' cy='46' r='6' fill='%23c8962e'/%3E%3Ccircle cx='44' cy='24' r='6' fill='%23f5f1e8'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --paper:#f5f1e8; --card:#fffdf8; --ink:#1c1a17; --muted:#6b655a;
+    --line:#ded6c4; --accent:#1f4e79; --gold:#c8962e; --ok:#2e6b3a; --err:#a8322d;
+    --code:#efe9db; --radius:12px;
+    --serif: "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --sans: system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono: ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --paper:#16140f; --card:#1f1c16; --ink:#f1ead9; --muted:#a39a88;
+      --line:#3a352a; --accent:#8fb8e0; --gold:#e0b35a; --ok:#7fc08c; --err:#f08a84;
+      --code:#141210;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 var(--sans)}
+  header{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line);padding:16px 24px}
+  .brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;justify-content:space-between}
+  h1{font:600 26px/1.1 var(--serif);margin:0;letter-spacing:-.01em}
+  h2{font:600 18px/1.2 var(--serif);margin:18px 0 8px}
+  h3{font:600 16px/1.3 var(--serif);margin:14px 0 6px}
+  .status{color:var(--muted);font-size:13px;margin-top:4px}
+  .status.err{color:var(--err)}
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin-top:12px}
+  .toolbar label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+  .toolbar input,.toolbar select{min-width:160px}
+  .inline{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);flex-direction:row!important}
+  .inline input{width:auto!important;min-width:0!important}
+
+  input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+  select[size]{height:auto}
+  textarea{resize:vertical}
+  button{font:inherit;cursor:pointer;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px}
+  button:hover{border-color:var(--accent)}
+  .copy{font-size:13px;padding:4px 10px}
+
+  nav.tabs{display:flex;flex-wrap:wrap;gap:6px;padding:12px 24px 0}
+  nav.tabs button{background:transparent;border-color:transparent;color:var(--muted);padding:8px 14px}
+  nav.tabs button.active{color:var(--ink);border-color:var(--line);background:var(--card);font-weight:600}
+
+  main{max-width:1200px;margin:0 auto;padding:12px 24px 48px}
+  .hidden{display:none!important}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:18px;align-items:start}
+  @media (max-width:860px){ .grid{grid-template-columns:minmax(0,1fr)} header,main,nav.tabs{padding-left:16px;padding-right:16px} }
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;min-width:0}
+  .card > :first-child{margin-top:0}
+  .muted{color:var(--muted);font-size:14px}
+  .warn{color:var(--gold)}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre-wrap;word-break:break-word;font:13px/1.5 var(--mono);margin:6px 0}
+  code{font-family:var(--mono);font-size:.92em}
+  a{color:var(--accent)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+  .chip{font-family:var(--mono);font-size:13px;padding:4px 10px;border-radius:999px}
+  .opt{margin:10px 0;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+  .opt label{display:block}
+  .opt label.inline{display:flex}
+  .help{color:var(--muted);font-size:13px;margin-top:3px}
+  .field{display:block;margin-top:14px;font-size:14px}
+  .field > span{display:block;color:var(--muted);font-size:13px;margin-bottom:4px}
+
+  .shellcard{margin-bottom:12px}
+  .shellhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .files{padding-left:18px;font-size:14px;max-height:220px;overflow:auto}
+  .tplbox{max-height:420px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div>
+      <h1>GitAssist</h1>
+      <div class="status" id="status">Connecting to GitHub…</div>
+    </div>
+  </div>
+  <div class="toolbar">
+    <label>Terminal <select id="shell"></select></label>
+    <label>Project folder (optional) <input id="folder" placeholder="e.g. ~/projects/app or C:\dev\app"></label>
+    <label>GitHub token (optional, raises rate limit) <input id="token" type="password" autocomplete="off" placeholder="ghp_…"></label>
+    <label class="inline"><input type="checkbox" id="allShells"> Show every terminal</label>
+    <button id="reload" type="button">Reload from GitHub</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button type="button" data-tab="cmd" class="active">Command builder</button>
+  <button type="button" data-tab="commit">Commit message from diff</button>
+  <button type="button" data-tab="ignore">.gitignore templates</button>
+</nav>
+
+<main>
+
+  <!-- ============ COMMAND BUILDER ============ -->
+  <section id="tab-cmd" class="tab">
+    <div class="grid">
+      <div class="card">
+        <h2>1. What do you want to do?</h2>
+        <textarea id="goal" rows="2" placeholder="e.g. undo my last commit but keep the changes"></textarea>
+        <div id="suggest" class="chips"></div>
+
+        <h2>2. Pick a command</h2>
+        <div id="cmdStatus" class="status"></div>
+        <input id="cmdSearch" placeholder="Filter the list (e.g. branch, stash, rebase)">
+        <select id="cmdSelect" size="8" style="margin-top:6px"></select>
+
+        <h2>3. Fill in the options</h2>
+        <div id="form"><p class="muted">Pick a command to see its options.</p></div>
+        <label class="field"><span>Extra arguments (paths, branch names, messages)</span>
+          <input id="positional" placeholder='e.g. src/app.js "fix login bug"'>
+        </label>
+      </div>
+
+      <div class="card">
+        <h2>Your terminal commands</h2>
+        <div id="out"><p class="muted">Pick a command to see the exact terminal commands.</p></div>
+
+        <h2>Guidance from GitHub</h2>
+        <div id="guide"><p class="muted">Guidance is read from the git manual on GitHub.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ COMMIT MESSAGE ============ -->
+  <section id="tab-commit" class="tab hidden">
+    <div class="card" style="margin-bottom:18px">
+      <h2>Get the full diff as a file</h2>
+      <ol>
+        <li>Open a terminal inside your project folder (the folder that contains <code>.git</code>).</li>
+        <li>Choose which changes you want to describe.</li>
+        <li>Copy the command for your terminal and run it. Nothing appears on screen, because the output goes into the file.</li>
+        <li>Upload the file in the box below, or paste its contents into the diff box.</li>
+      </ol>
+      <div class="grid">
+        <div>
+          <label class="field"><span>Which changes?</span><select id="dScope"></select></label>
+          <label class="field hidden" id="dBaseRow"><span>Compare with (branch, tag or commit)</span>
+            <input id="dBase" placeholder="e.g. main"></label>
+          <label class="field"><span>File name</span><input id="dFile" value="changes.diff"></label>
+          <div id="dGuide" style="margin-top:12px"></div>
+        </div>
+        <div><div id="dOut"></div></div>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h2>Paste or upload a diff</h2>
+        <p class="muted">Use the output of <code>git diff --staged</code> (or any unified diff).</p>
+        <textarea id="diffText" rows="12" placeholder="diff --git a/src/app.js b/src/app.js&#10;@@ …"></textarea>
+        <label class="field"><span>Or upload a .diff / .patch file</span>
+          <input id="diffFile" type="file" accept=".diff,.patch,.txt">
+        </label>
+        <label class="inline" style="margin-top:12px"><input type="checkbox" id="stageAll"> Include <code>git add -A</code> before committing</label>
+      </div>
+
+      <div class="card">
+        <h2>Suggested commit message</h2>
+        <div id="diffSummary"></div>
+        <label class="field"><span>Subject line</span><input id="subj"></label>
+        <label class="field"><span>Type</span><select id="ctype"></select></label>
+        <label class="field"><span>Body (one line each becomes a paragraph; edit freely)</span><textarea id="body" rows="5"></textarea></label>
+        <h2>Commands</h2>
+        <div id="commitOut"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <h2>Commit guidance from GitHub</h2>
+      <div id="commitGuide"><p class="muted">Loading guidance…</p></div>
+    </div>
+  </section>
+
+  <!-- ============ .GITIGNORE TEMPLATES ============ -->
+  <section id="tab-ignore" class="tab hidden">
+    <div class="grid">
+      <div class="card">
+        <h2>Pick a template</h2>
+        <p class="muted">Templates are listed from <a href="https://github.com/github/gitignore" target="_blank" rel="noopener">github/gitignore</a>.</p>
+        <input id="tplFilter" placeholder="Filter (e.g. node, python, unity)">
+        <select id="tplSelect" size="12" style="margin-top:6px"></select>
+      </div>
+      <div class="card">
+        <h2>Template contents</h2>
+        <pre id="tplText" class="tplbox"><span class="muted">Choose a template on the left.</span></pre>
+        <h2>Commands</h2>
+        <div id="tplOut"></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+(() => {
+"use strict";
+
+/* ------------------------------------------------------------------
+   Constants. Repository names are the only pointers to GitHub; every
+   command, option, description, type and template is read from them.
+   ------------------------------------------------------------------ */
+const GH  = "https://api.github.com";
+const RAW = "https://raw.githubusercontent.com";
+
+// How each terminal quotes arguments and writes comments. Syntax only, not content.
+const SHELLS = {
+  bash:       { label: "Bash",                       family: "posix", comment: "#" },
+  zsh:        { label: "Zsh (default on macOS)",     family: "posix", comment: "#" },
+  sh:         { label: "sh / dash",                  family: "posix", comment: "#" },
+  fish:       { label: "fish",                       family: "fish",  comment: "#" },
+  powershell: { label: "PowerShell (Windows / pwsh)", family: "ps",   comment: "#" },
+  cmd:        { label: "Command Prompt (cmd.exe)",   family: "cmd",   comment: "REM" }
+};
+
+const STOP = new Set(("the and how can you want need for with from that this my your make get " +
+  "into but keep some what when about have there all not one use please help show tell just like does").split(" "));
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const state = {
+  token: "", branch: "", commands: [], selected: null, values: {},
+  types: [], guide: [], tplList: [], tplBranch: "", tpl: null,
+  commit: null, copies: {}, seq: 0, repoCache: {}
+};
+
+/* ------------------------------------------------------------------
+   GitHub access
+   ------------------------------------------------------------------ */
+async function gh(path) {
+  const headers = { Accept: "application/vnd.github+json" };
+  if (state.token) headers.Authorization = "Bearer " + state.token;
+  const r = await fetch(GH + path, { headers });
+  if (!r.ok) {
+    const hint = (r.status === 403 || r.status === 429) ? " (rate limit reached: add a token above)" : "";
+    throw new Error(`GitHub API ${r.status} for ${path}${hint}`);
+  }
+  return r.json();
+}
+
+function branchOf(owner, repo) {
+  const key = owner + "/" + repo;
+  if (!state.repoCache[key]) {
+    state.repoCache[key] = gh(`/repos/${owner}/${repo}`)
+      .then(j => j.default_branch)
+      .catch(e => { delete state.repoCache[key]; throw e; });
+  }
+  return state.repoCache[key];
+}
+
+async function rawText(owner, repo, branch, path) {
+  const url = `${RAW}/${owner}/${repo}/${branch}/${path}`;
+  let lastErr = new Error("unknown error");
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await fetch(url);
+      if (r.ok) return r.text();
+      lastErr = new Error(`GitHub raw ${r.status} for ${path}`);
+      if (r.status === 404) break;                       // a missing file will not appear on retry
+    } catch (e) { lastErr = e; }
+    await new Promise(res => setTimeout(res, 500 * (attempt + 1)));
+  }
+  throw lastErr;
+}
+
+async function pool(items, n, fn) {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) { const item = items[i++]; await fn(item); }
+  }));
+}
+
+/* ------------------------------------------------------------------
+   Parsing git's AsciiDoc manuals (Documentation/git-*.txt)
+   ------------------------------------------------------------------ */
+function clean(s) {
+  return s
+    .replace(/linkgit:(git-[\w-]+)\[\d\]/g, (_, n) => n.replace("git-", "git "))
+    .replace(/link:\S+?\[([^\]]*)\]/g, "$1")
+    .replace(/\{[^}]*\}/g, "")
+    .replace(/`/g, "")
+    .replace(/\*/g, "")
+    .replace(/(^|\s)'|'(?=\s|$|[.,;:])/g, "$1")
+    .replace(/(^|\s)_|_(?=\s|$|[.,;:])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function sections(text) {
+  const out = {}; let cur = null;
+  const L = text.split(/\r?\n/);
+  for (let i = 0; i < L.length; i++) {
+    const line = L[i];
+    const m = line.match(/^==\s+(.+?)\s*$/);                       // "== NAME" style
+    if (m) { cur = m[1].toUpperCase(); out[cur] = out[cur] || []; continue; }
+    // "NAME" followed by a "----" underline style (current git .adoc manuals)
+    if (/^[A-Z][A-Z ]*[A-Z]$/.test(line.trim()) && /^-{3,}$/.test((L[i + 1] || "").trim())) {
+      cur = line.trim(); out[cur] = out[cur] || []; i++; continue;
+    }
+    if (cur) out[cur].push(line);
+  }
+  return out;
+}
+
+function paragraphs(lines) {
+  const out = []; let buf = [];
+  const flush = () => { if (buf.length) out.push(buf.join(" ")); buf = []; };
+  for (const raw of lines) {
+    const l = raw.trim();
+    if (!l || /^(\[|----|====|\*\*\*\*|\.\.\.\.|\+$)/.test(l)) { flush(); continue; }
+    buf.push(l);
+  }
+  flush();
+  return out.map(clean).filter(p => p.length > 20);
+}
+
+function parseOptions(lines) {
+  const map = new Map(); let cur = null; let lastHeader = false;
+  const pickKey = fl => fl.find(f => f.startsWith("--")) || fl[0];
+  for (const raw of lines) {
+    // Current manuals write headers as "`-a`::" and "`--all`::"; strip the backticks first.
+    const line = raw.trim().replace(/`/g, "");
+    const m = line.match(/^(-\S.*?)::$/);                 // e.g. "-m <msg>::" or "--amend::"
+    if (m) {
+      const head = m[1];
+      const flags = head.match(/-{1,2}[A-Za-z0-9][\w-]*/g) || [];
+      if (!flags.length) { cur = null; lastHeader = false; continue; }
+      const arg = head.match(/<([^>]+)>/);
+      // "[<commit>]" or "[=<when>]" means the value is optional: offer a checkbox instead
+      const optional = !!arg && head.indexOf("[") !== -1 && head.indexOf("[") < head.indexOf("<");
+      const takesArg = !!arg && !optional;
+      const argName = arg ? arg[1] : "value";
+      const joinEq = /=\s*</.test(head);
+      if (lastHeader && cur) {                               // "`-a`::" followed by "`--all`::"
+        map.delete(cur.key);
+        cur.flags = [...new Set([...cur.flags, ...flags])];
+        cur.key = pickKey(cur.flags);
+        if (takesArg) { cur.takesArg = true; cur.argName = argName; cur.joinEq = cur.joinEq || joinEq; }
+        map.set(cur.key, cur);
+      } else {
+        if (map.has(pickKey(flags))) { cur = null; lastHeader = false; continue; }
+        cur = { key: pickKey(flags), flags: [...new Set(flags)], takesArg, argName, joinEq, desc: "" };
+        map.set(cur.key, cur);
+      }
+      lastHeader = true;
+      continue;
+    }
+    if (!line) { lastHeader = false; if (cur && cur.desc) cur = null; continue; }
+    lastHeader = false;
+    if (!cur) continue;
+    cur.desc = (cur.desc ? cur.desc + " " : "") + clean(line);
+  }
+  return [...map.values()].map(o => ({ ...o, desc: o.desc.slice(0, 300) }));
+}
+
+function parseDoc(file, text) {
+  const s = sections(text);
+  const nameLine = (s.NAME || []).find(l => l.trim()) || "";
+  const i = nameLine.indexOf(" - ");
+  const sub = (i > 0 ? nameLine.slice(0, i).trim() : file.replace(/\.(adoc|txt)$/, "")).replace(/^git-/, "");
+  const summary = i > 0 ? clean(nameLine.slice(i + 3)) : "";
+  const synopsis = (s.SYNOPSIS || [])
+    .map(l => l.trim())
+    .filter(l => l && !l.startsWith("[") && !l.startsWith("----"))
+    .map(clean).slice(0, 4);
+  const description = paragraphs(s.DESCRIPTION || []).slice(0, 6);
+  const options = parseOptions(s.OPTIONS || []);
+  const fullText = [summary, ...description, ...options.map(o => o.desc)].join(" ").toLowerCase();
+  return { file, sub, summary, synopsis, description, options, fullText, hasSynopsis: synopsis.length > 0 };
+}
+
+/* ------------------------------------------------------------------
+   Loaders (all content comes from GitHub)
+   ------------------------------------------------------------------ */
+async function loadCommands() {
+  const branch = "HEAD";
+  state.branch = branch;
+  setStatus(`Reading the git/git documentation index (${branch})…`);
+  const list = await gh(`/repos/git/git/contents/Documentation`);
+  const files = list.map(f => f.name).filter(n => /^git-[\w-]+\.(adoc|txt)$/.test(n));
+  if (!files.length) throw new Error("no git manuals found in git/git Documentation");
+  const out = []; let done = 0;
+  await pool(files, 4, async f => {
+    try {
+      const d = parseDoc(f, await rawText("git", "git", branch, "Documentation/" + f));
+      if (d.hasSynopsis) out.push(d);
+    } catch (_) { /* skip a manual that cannot be read */ }
+    done++;
+    setStatus(`Fetching git manuals from GitHub… ${done}/${files.length}`);
+  });
+  if (!out.length) throw new Error("the git manuals were fetched but none could be read");
+  out.sort((a, b) => a.sub.localeCompare(b.sub));
+  state.commands = out;
+}
+
+function firstBoldBulletRun(lines) {
+  let run = [];
+  for (const l of lines) {
+    const m = l.match(/^\s*(?:[*-]\s+|\|\s*)\*\*([a-z][a-z-]*)\*\*/);
+    if (m) { run.push(m[1]); continue; }
+    if (run.length >= 3) return run;
+    run = [];
+  }
+  return run.length >= 3 ? run : [];
+}
+
+async function loadTypes() {
+  const b = "HEAD";
+  const lines = (await rawText("angular", "angular", b, "contributing-docs/commit-message-guidelines.md")).split(/\r?\n/);
+  return firstBoldBulletRun(lines);
+}
+
+async function loadCommitGuide() {
+  const b = state.branch || "HEAD";
+  const txt = await rawText("git", "git", b, "Documentation/SubmittingPatches");
+  return txt.split(/\n\s*\n/)
+    .map(p => p.replace(/\s+/g, " ").trim())
+    .filter(p => /commit message/i.test(p) && p.length < 700)
+    .slice(0, 4);
+}
+
+async function loadTemplates() {
+  const b = "HEAD";
+  state.tplBranch = b;
+  const list = await gh(`/repos/github/gitignore/contents/`);
+  state.tplList = list.map(f => f.name).filter(n => n.endsWith(".gitignore")).sort((x, y) => x.localeCompare(y));
+}
+
+/* ------------------------------------------------------------------
+   Shell rendering
+   ------------------------------------------------------------------ */
+function quoteArg(a, fam) {
+  a = String(a);
+  if (/^[A-Za-z0-9_.,:\/@+=\-~]+$/.test(a)) return a;
+  if (fam === "posix") return "'" + a.replace(/'/g, "'\\''") + "'";
+  if (fam === "fish")  return "'" + a.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
+  if (fam === "ps")    return "'" + a.replace(/'/g, "''") + "'";
+  return '"' + a.replace(/"/g, '""') + '"';           // cmd.exe
+}
+
+function quotePath(p, fam) {
+  if (fam !== "cmd" && p.startsWith("~/")) return "~/" + quoteArg(p.slice(2), fam);
+  return quoteArg(p, fam);
+}
+
+function writeFileRaw(s, name, content) {
+  const body = content.replace(/\n+$/, "");
+  if (s.family === "posix") return `cat > ${quoteArg(name, "posix")} <<'GITASSIST_EOF'\n${body}\nGITASSIST_EOF`;
+  if (s.family === "ps")    return `@'\n${body}\n'@ | Set-Content -Path ${quoteArg(name, "ps")} -Encoding utf8`;
+  if (s.family === "fish")  return `printf '%s\\n' ${body.split("\n").map(l => quoteArg(l, "fish")).join(" ")} > ${quoteArg(name, "fish")}`;
+  return `notepad ${quoteArg(name, "cmd")}`;           // cmd.exe has no heredoc: paste into Notepad
+}
+
+function commitRaw(s, subject, bodyLines) {
+  if (s.family === "posix") {
+    const msg = [subject, "", ...bodyLines].join("\n");
+    return `git commit -F - <<'GITASSIST_EOF'\n${msg}\nGITASSIST_EOF`;
+  }
+  if (s.family === "ps") {
+    const msg = [subject, "", ...bodyLines].join("\n");
+    return `@'\n${msg}\n'@ | git commit -F -`;
+  }
+  const args = ["commit", "-m", subject];
+  for (const l of bodyLines) args.push("-m", l);
+  return "git " + args.map(a => quoteArg(a, s.family)).join(" ");
+}
+
+function renderSteps(steps, key) {
+  const s = SHELLS[key];
+  const out = [];
+  const folder = $("#folder").value.trim();
+  if (folder) out.push(`cd ${quotePath(folder, s.family)}`);
+  for (const st of steps) {
+    if (st.comment) out.push(`${s.comment} ${st.comment}`);
+    out.push(st.raw ? st.raw(s) : "git " + st.args.map(a => quoteArg(a, s.family)).join(" "));
+  }
+  return out.join("\n");
+}
+
+function renderShells(steps) {
+  const keys = $("#allShells").checked ? Object.keys(SHELLS) : [$("#shell").value];
+  return keys.map(k => {
+    const text = renderSteps(steps, k);
+    const id = "c" + (++state.seq);
+    state.copies[id] = text;
+    return `<div class="shellcard">
+      <div class="shellhead"><strong>${esc(SHELLS[k].label)}</strong>
+        <button class="copy" type="button" data-copy="${id}">Copy</button></div>
+      <pre>${esc(text)}</pre></div>`;
+  }).join("");
+}
+
+/* ------------------------------------------------------------------
+   Command builder
+   ------------------------------------------------------------------ */
+function tokenize(s) {
+  return [...s.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map(m => m[1] ?? m[2] ?? m[3]);
+}
+
+function currentArgs() {
+  const c = state.selected;
+  const args = [c.sub];
+  for (const o of c.options) {
+    const v = state.values[o.key];
+    if (!v) continue;
+    if (o.takesArg) {
+      const val = v.val.trim();
+      if (!val) continue;
+      if (o.joinEq) args.push(`${o.key}=${val}`); else args.push(o.key, val);
+    } else if (v.on) args.push(o.key);
+  }
+  args.push(...tokenize($("#positional").value));
+  return args;
+}
+
+function renderForm(c) {
+  if (!c.options.length) return `<p class="muted">This command has no options in its manual. Use the extra arguments box.</p>`;
+  return c.options.map(o => {
+    const label = `<code>${esc(o.flags.join(", "))}</code>` +
+      (o.takesArg ? ` <span class="muted">&lt;${esc(o.argName)}&gt;</span>` : "");
+    const help = o.desc ? `<div class="help">${esc(o.desc.slice(0, 220))}</div>` : "";
+    if (o.takesArg) {
+      return `<div class="opt"><label>${label}
+        <input data-key="${esc(o.key)}" data-kind="val" placeholder="${esc(o.argName)}" autocomplete="off"></label>${help}</div>`;
+    }
+    return `<div class="opt"><label class="inline">
+      <input type="checkbox" data-key="${esc(o.key)}" data-kind="on"> ${label}</label>${help}</div>`;
+  }).join("");
+}
+
+function renderGuide(c) {
+  const syn = c.synopsis.length ? `<pre>${esc(c.synopsis.join("\n"))}</pre>` : "";
+  const paras = c.description.slice(0, 3).map(p => `<p>${esc(p)}</p>`).join("");
+  const link = state.branch
+    ? `<p><a href="https://github.com/git/git/blob/${esc(state.branch)}/Documentation/${esc(c.file)}" target="_blank" rel="noopener">Read the full git manual for <code>${esc(c.sub)}</code> on GitHub ↗</a></p>`
+    : "";
+  return `<h3>git ${esc(c.sub)}</h3><p>${esc(c.summary)}</p>${syn}${paras}${link}`;
+}
+
+function selectCommand(i) {
+  state.selected = state.commands[i];
+  state.values = {};
+  $("#cmdSelect").value = String(i);
+  $("#form").innerHTML = renderForm(state.selected);
+  $("#guide").innerHTML = renderGuide(state.selected);
+  $("#positional").value = "";
+  updateOutput();
+}
+
+function updateOutput() {
+  const c = state.selected;
+  if (!c) { $("#out").innerHTML = `<p class="muted">Pick a command to see the exact terminal commands.</p>`; return; }
+  $("#out").innerHTML = renderShells([{ comment: `Run git ${c.sub}`, args: currentArgs() }]);
+}
+
+function renderCmdList() {
+  const q = $("#cmdSearch").value.toLowerCase().trim();
+  const items = state.commands
+    .map((c, i) => ({ c, i }))
+    .filter(({ c }) => !q || `git ${c.sub} ${c.summary}`.toLowerCase().includes(q));
+  $("#cmdSelect").innerHTML = items.length
+    ? items.map(({ c, i }) => `<option value="${i}">git ${esc(c.sub)} — ${esc(c.summary)}</option>`).join("")
+    : `<option disabled>${state.commands.length ? "No matches for this filter" : "No commands loaded: click Reload from GitHub"}</option>`;
+}
+
+function suggest(goal) {
+  const raw = goal.toLowerCase().split(/[^a-z0-9-]+/).filter(w => w.length > 2 && !STOP.has(w));
+  const words = new Set();
+  for (const w of raw) { words.add(w); words.add(w.replace(/(ing|ed|es|s)$/, "")); }
+  const list = [...words].filter(w => w.length > 2);
+  if (!list.length) return [];
+  return state.commands.map((c, i) => {
+    let score = 0;
+    for (const w of list) {
+      if (c.sub === w) score += 10; else if (c.sub.includes(w)) score += 4;
+      if (c.summary.toLowerCase().includes(w)) score += 3;
+      if (c.fullText.includes(w)) score += 1;
+    }
+    return { i, score };
+  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 6);
+}
+
+/* ------------------------------------------------------------------
+   Commit message from a diff
+   ------------------------------------------------------------------ */
+function parseDiff(text) {
+  const lines = text.split(/\r?\n/);
+  const hasGit = lines.some(l => l.startsWith("diff --git "));
+  const files = []; let cur = null;
+  const newFile = path => { cur = { path, status: "modified", add: 0, del: 0, lines: [], inHunk: false }; files.push(cur); };
+
+  for (const line of lines) {
+    if (hasGit) {
+      const m = line.match(/^diff --git a\/(.+?) b\/(.+)$/);
+      if (m) { newFile(m[2]); continue; }
+    } else {
+      const m = line.match(/^\+\+\+ (?:b\/)?(.+)$/);
+      if (m && m[1] !== "/dev/null") { newFile(m[1].trim()); continue; }
+      if (line === "--- /dev/null" && cur) { cur.status = "added"; continue; }
+      if (/^--- (a\/|\/dev\/null)/.test(line)) { if (cur) cur.inHunk = false; continue; }
+    }
+    if (!cur) continue;
+    if (/^new file mode/.test(line) || line === "--- /dev/null") cur.status = "added";
+    else if (/^deleted file mode/.test(line) || line === "+++ /dev/null") cur.status = "deleted";
+    else if (/^rename (from|to) /.test(line)) cur.status = "renamed";
+    if (line.startsWith("@@")) { cur.inHunk = true; continue; }
+    if (hasGit && line.startsWith("diff --git")) continue;
+    if (!cur.inHunk) continue;
+    if (line.startsWith("+")) { cur.add++; if (cur.lines.length < 3000) cur.lines.push(line.slice(1)); }
+    else if (line.startsWith("-")) cur.del++;
+  }
+  return {
+    files: files.filter(f => f.add || f.del || f.status !== "modified"),
+    add: files.reduce((n, f) => n + f.add, 0),
+    del: files.reduce((n, f) => n + f.del, 0)
+  };
+}
+
+function classify(path) {
+  const rules = [
+    ["ci",     /(^|\/)\.github\/workflows\/|(^|\/)\.gitlab-ci\.ya?ml$|(^|\/)Jenkinsfile$|(^|\/)azure-pipelines/i],
+    ["test",   /(^|\/)(tests?|__tests__|specs?)\/|\.(test|spec)\.\w+$|_test\.(go|py)$/i],
+    ["docs",   /(^|\/)docs?\/|\.(md|rst|adoc|txt)$/i],
+    ["build",  /(^|\/)(package(-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.(toml|lock)|go\.(mod|sum)|pom\.xml|build\.gradle(\.kts)?|Makefile|Dockerfile|pyproject\.toml|requirements[\w.-]*\.txt)$/i],
+    ["style",  /\.(css|scss|sass|less)$/i],
+    ["config", /\.(json|ya?ml|toml|ini|env|conf)$/i]
+  ];
+  for (const [kind, re] of rules) if (re.test(path)) return kind;
+  return "code";
+}
+
+function inferType(d) {
+  const kinds = d.files.map(f => f.kind);
+  const all = k => kinds.length && kinds.every(x => x === k);
+  for (const k of ["docs", "test", "ci", "build", "style"]) if (all(k)) return k;
+  if (all("config")) return "chore";
+  const added = d.files.flatMap(f => f.lines).join("\n");
+  if (d.files.some(f => f.status === "added") || (/\b(function|def|class|fn|func|export)\b/.test(added) && d.add > d.del)) return "feat";
+  if (/\b(fix|fixes|bug|error|crash|null|undefined|typo|wrong|incorrect|guard|race)\b/i.test(added)) return "fix";
+  return d.del > d.add ? "refactor" : "feat";
+}
+
+function commonDirOf(paths) {
+  const dirs = paths.map(p => p.split("/").slice(0, -1));
+  if (!dirs.length) return [];
+  let common = dirs[0];
+  for (const d of dirs.slice(1)) {
+    let i = 0;
+    while (i < common.length && i < d.length && common[i] === d[i]) i++;
+    common = common.slice(0, i);
+  }
+  return common;
+}
+
+function verbFor(files) {
+  if (files.every(f => f.status === "added")) return "add";
+  if (files.every(f => f.status === "deleted")) return "remove";
+  if (files.every(f => f.status === "renamed")) return "rename";
+  return "update";
+}
+
+function prefixFor(type, scope) {
+  if (!type) return "";
+  return type + (scope ? `(${scope})` : "") + ": ";
+}
+
+function buildSubject(d, type, scope) {
+  const paths = d.files.map(f => f.path);
+  const verb = verbFor(d.files);
+  let target;
+  if (d.files.length === 1) target = paths[0].split("/").pop();
+  else {
+    const dir = commonDirOf(paths).join("/");
+    target = dir ? `${d.files.length} files in ${dir}` : `${d.files.length} files`;
+  }
+  return (prefixFor(type, scope) + `${verb} ${target}`).slice(0, 72);
+}
+
+function bodyFor(d) {
+  const lines = d.files.slice(0, 20).map(f => `- ${f.path} (+${f.add}/-${f.del})`);
+  if (d.files.length > 20) lines.push(`- …and ${d.files.length - 20} more`);
+  return lines.join("\n");
+}
+
+function analyzeDiff() {
+  const text = $("#diffText").value;
+  if (!text.trim()) {
+    state.commit = null;
+    $("#diffSummary").innerHTML = `<p class="muted">Paste a diff or upload one to get a suggested commit message.</p>`;
+    $("#subj").value = ""; $("#body").value = "";
+    $("#commitOut").innerHTML = `<p class="muted">Nothing to commit yet.</p>`;
+    return;
+  }
+  const d = parseDiff(text);
+  if (!d.files.length) {
+    state.commit = null;
+    $("#diffSummary").innerHTML = `<p class="warn">No changed files were found in that text. Check that it is a unified diff.</p>`;
+    $("#commitOut").innerHTML = "";
+    return;
+  }
+  d.files.forEach(f => { f.kind = classify(f.path); f.lines = f.lines.slice(0, 3000); });
+  const type = inferType(d);
+  const scope = commonDirOf(d.files.map(f => f.path))[0] || "";
+  const types = state.types;
+  const chosen = types.includes(type) ? type : "";
+  state.commit = { d, scope };
+
+  $("#ctype").innerHTML = (types.length
+    ? [`<option value="">(no type)</option>`, ...types.map(t => `<option value="${esc(t)}">${esc(t)}</option>`)]
+    : [`<option value="">(type list not loaded)</option>`]).join("");
+  $("#ctype").value = chosen;
+
+  $("#subj").value = buildSubject(d, chosen, scope);
+  $("#body").value = bodyFor(d);
+
+  const rows = d.files.map(f => `<li><code>${esc(f.path)}</code> · ${esc(f.status)} · +${f.add} −${f.del} · ${esc(f.kind)}</li>`).join("");
+  let note = "";
+  if (!types.length) note = `<p class="muted">Suggested type: <b>${esc(type)}</b> (the type list is still loading).</p>`;
+  else if (chosen) note = `<p class="muted">Suggested type <b>${esc(type)}</b>, taken from the type list on GitHub.</p>`;
+  else note = `<p class="warn">Suggested type <b>${esc(type)}</b> is not in the type list fetched from GitHub, so it was left blank.</p>`;
+  $("#diffSummary").innerHTML = `<p><b>${d.files.length}</b> file(s) changed, <b>+${d.add}</b> / <b>−${d.del}</b> lines</p>
+    <ul class="files">${rows}</ul>${note}`;
+  updateCommit();
+}
+
+function updateCommit() {
+  const subj = $("#subj").value.trim();
+  const body = $("#body").value.split("\n").map(s => s.trimEnd()).filter(Boolean);
+  if (!subj) { $("#commitOut").innerHTML = `<p class="muted">Write or generate a subject line first.</p>`; return; }
+  const steps = [];
+  if ($("#stageAll").checked) steps.push({ comment: "Stage all changes", args: ["add", "-A"] });
+  steps.push({ comment: "Commit with this message", raw: s => commitRaw(s, subj, body) });
+  $("#commitOut").innerHTML = renderShells(steps);
+}
+
+/* ------------------------------------------------------------------
+   Getting the full diff as a file
+   ------------------------------------------------------------------ */
+const DIFF_SCOPES = {
+  staged:   { label: "Staged changes (what git commit would save)", args: ["diff", "--staged", "--no-color"] },
+  unstaged: { label: "Unstaged changes (edited, not yet staged)",   args: ["diff", "--no-color"] },
+  branch:   { label: "Everything on this branch versus a base branch or commit", base: true },
+  last:     { label: "The last commit", args: ["show", "--no-color", "--format=", "HEAD"] }
+};
+
+function redirectRaw(s, args, file) {
+  const cmd = "git " + args.map(a => quoteArg(a, s.family)).join(" ");
+  if (s.family === "ps") return `${cmd} | Out-File -FilePath ${quoteArg(file, "ps")} -Encoding utf8`;
+  return `${cmd} > ${quoteArg(file, s.family)}`;
+}
+
+function peekRaw(s, file) {
+  if (s.family === "ps")  return `Get-Content ${quoteArg(file, "ps")} -TotalCount 20`;
+  if (s.family === "cmd") return `more ${quoteArg(file, "cmd")}`;
+  return `head -n 20 ${quoteArg(file, s.family)}`;
+}
+
+function diffManualGuide() {
+  const c = state.commands.find(x => x.sub === "diff");
+  if (!c) return `<p class="muted">The git diff manual is still loading from GitHub.</p>`;
+  const paras = c.description.slice(0, 2).map(p => `<p>${esc(p)}</p>`).join("");
+  const link = state.branch
+    ? `<p><a href="https://github.com/git/git/blob/${esc(state.branch)}/Documentation/${esc(c.file)}" target="_blank" rel="noopener">Read the git diff manual on GitHub ↗</a></p>`
+    : "";
+  return `<h3>From the git manual</h3><p>${esc(c.summary)}</p>${paras}${link}`;
+}
+
+function renderDiffHelp() {
+  const key = $("#dScope").value;
+  const scope = DIFF_SCOPES[key];
+  const base = $("#dBase").value.trim();
+  const file = $("#dFile").value.trim() || "changes.diff";
+  $("#dBaseRow").classList.toggle("hidden", !scope.base);
+  let args = scope.base ? (base ? ["diff", "--no-color", `${base}...HEAD`] : null) : scope.args;
+  if (!args) {
+    $("#dOut").innerHTML = `<p class="warn">Type the branch or commit to compare with.</p>`;
+  } else {
+    $("#dOut").innerHTML = renderShells([
+      { comment: "Save the full diff to a file", raw: s => redirectRaw(s, args, file) },
+      { comment: "Check the first lines of the file (empty means no changes in this scope)", raw: s => peekRaw(s, file) }
+    ]);
+  }
+  $("#dGuide").innerHTML = diffManualGuide();
+}
+
+function renderCommitGuide() {
+  const types = state.types.length
+    ? `<p>${state.types.map(t => `<code>${esc(t)}</code>`).join(" ")}</p>
+       <p class="muted">Types read from the contributing guide in <a href="https://github.com/angular/angular/blob/HEAD/contributing-docs/commit-message-guidelines.md" target="_blank" rel="noopener">angular/angular</a>.</p>`
+    : `<p class="muted">Type list not available right now.</p>`;
+  const guide = state.guide.length
+    ? state.guide.map(p => `<p>${esc(p)}</p>`).join("") +
+      `<p class="muted"><a href="https://github.com/git/git/blob/${esc(state.branch)}/Documentation/SubmittingPatches" target="_blank" rel="noopener">Source: git/git Documentation/SubmittingPatches ↗</a></p>`
+    : `<p class="muted">Commit guidance not available right now.</p>`;
+  $("#commitGuide").innerHTML = `<h3>Types</h3>${types}<h3>What git says about commit messages</h3>${guide}`;
+}
+
+/* ------------------------------------------------------------------
+   .gitignore templates
+   ------------------------------------------------------------------ */
+function renderTplList() {
+  const q = $("#tplFilter").value.toLowerCase().trim();
+  const names = state.tplList.filter(n => !q || n.toLowerCase().includes(q));
+  $("#tplSelect").innerHTML = names.length
+    ? names.map(n => `<option value="${esc(n)}">${esc(n.replace(/\.gitignore$/, ""))}</option>`).join("")
+    : `<option disabled>${state.tplList.length ? "No matches" : "Loading templates…"}</option>`;
+}
+
+async function pickTemplate(name) {
+  $("#tplText").textContent = `Fetching ${name} from github.com/github/gitignore…`;
+  try {
+    const content = await rawText("github", "gitignore", state.tplBranch, name);
+    state.tpl = { name, content };
+    $("#tplText").textContent = content;
+    renderTpl();
+  } catch (e) {
+    $("#tplText").textContent = "Could not fetch this template: " + e.message;
+  }
+}
+
+function renderTpl() {
+  const t = state.tpl;
+  if (!t) { $("#tplOut").innerHTML = ""; return; }
+  $("#tplOut").innerHTML = renderShells([{
+    comment: `Create .gitignore from the ${t.name.replace(/\.gitignore$/, "")} template`,
+    raw: s => writeFileRaw(s, ".gitignore", t.content)
+  }]);
+}
+
+/* ------------------------------------------------------------------
+   Status, tabs, copy, boot
+   ------------------------------------------------------------------ */
+function setStatus(msg, err) {
+  for (const id of ["#status", "#cmdStatus"]) {
+    const el = $(id);
+    el.textContent = msg;
+    el.className = err ? "status err" : "status";
+  }
+}
+
+function showTab(name) {
+  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("hidden", s.id !== "tab-" + name));
+}
+
+async function copyText(btn) {
+  const text = state.copies[btn.dataset.copy] || "";
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (_) {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); ta.remove();
+  }
+  btn.textContent = "Copied ✓";
+  setTimeout(() => { btn.textContent = "Copy"; }, 1500);
+}
+
+function detectShell() {
+  const p = (navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || "").toLowerCase();
+  if (p.includes("win")) return "powershell";
+  if (p.includes("mac")) return "zsh";
+  return "bash";
+}
+
+async function boot() {
+  state.repoCache = {};
+  state.selected = null; state.values = {};
+  $("#form").innerHTML = `<p class="muted">Loading from GitHub…</p>`;
+  setStatus("Connecting to GitHub…");
+  try {
+    await loadCommands();
+    setStatus(`${state.commands.length} git commands loaded live from github.com/git/git.`);
+  } catch (e) {
+    state.commands = [];
+    setStatus(`Could not load git commands: ${e.message}. Check your connection, then click Reload from GitHub.`, true);
+  }
+  renderCmdList();
+  $("#form").innerHTML = state.commands.length
+    ? `<p class="muted">Pick a command to see its options.</p>`
+    : `<p class="warn">No commands are loaded yet. Click <b>Reload from GitHub</b> at the top.</p>`;
+
+  const [types, guide, tpl] = await Promise.allSettled([loadTypes(), loadCommitGuide(), loadTemplates()]);
+  if (types.status === "fulfilled") state.types = types.value;
+  if (guide.status === "fulfilled") state.guide = guide.value;
+  renderCommitGuide();
+  renderDiffHelp();
+  if (state.commit || $("#diffText").value.trim()) analyzeDiff();
+  if (tpl.status === "fulfilled") { renderTplList(); }
+  else { $("#tplSelect").innerHTML = `<option disabled>Could not load templates: ${esc(tpl.reason?.message || "")}</option>`; }
+}
+
+// Wire up once
+$("#shell").innerHTML = Object.entries(SHELLS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
+$("#shell").value = detectShell();
+
+const refreshAll = () => { updateOutput(); updateCommit(); renderTpl(); };
+$("#shell").addEventListener("change", refreshAll);
+$("#folder").addEventListener("input", refreshAll);
+$("#allShells").addEventListener("change", refreshAll);
+$("#positional").addEventListener("input", updateOutput);
+$("#cmdSearch").addEventListener("input", renderCmdList);
+$("#cmdSelect").addEventListener("change", e => selectCommand(+e.target.value));
+$("#goal").addEventListener("input", e => {
+  const r = suggest(e.target.value);
+  $("#suggest").innerHTML = r.length
+    ? r.map(x => `<button class="chip" type="button" data-cmd="${x.i}">git ${esc(state.commands[x.i].sub)}</button>`).join("")
+    : (e.target.value.trim() && state.commands.length ? `<span class="muted">No matches in the manuals. Try other words or browse the list.</span>` : "");
+});
+$("#form").addEventListener("input", e => {
+  const k = e.target.dataset.key;
+  if (k === undefined) return;
+  const v = state.values[k] || (state.values[k] = { on: false, val: "" });
+  if (e.target.dataset.kind === "on") v.on = e.target.checked; else v.val = e.target.value;
+  updateOutput();
+});
+$("#token").addEventListener("change", e => { state.token = e.target.value.trim(); });
+$("#reload").addEventListener("click", () => { state.token = $("#token").value.trim(); boot(); });
+
+$("#diffText").addEventListener("input", analyzeDiff);
+$("#diffFile").addEventListener("change", async e => {
+  const f = e.target.files[0];
+  if (f) { $("#diffText").value = await f.text(); analyzeDiff(); }
+});
+$("#subj").addEventListener("input", updateCommit);
+$("#body").addEventListener("input", updateCommit);
+$("#stageAll").addEventListener("change", updateCommit);
+$("#dScope").innerHTML = Object.entries(DIFF_SCOPES).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
+["#dScope", "#dBase", "#dFile"].forEach(id => {
+  $(id).addEventListener("input", renderDiffHelp);
+  $(id).addEventListener("change", renderDiffHelp);
+});
+renderDiffHelp();
+$("#ctype").addEventListener("change", () => {
+  const c = state.commit; if (!c) return;
+  const old = $("#subj").value;
+  const idx = old.indexOf(": ");
+  const rest = idx >= 0 && /^[\w()\-]+: /.test(old) ? old.slice(idx + 2) : old;
+  $("#subj").value = (prefixFor($("#ctype").value, c.scope) + rest).slice(0, 72);
+  updateCommit();
+});
+
+$("#tplFilter").addEventListener("input", renderTplList);
+$("#tplSelect").addEventListener("change", e => pickTemplate(e.target.value));
+
+document.addEventListener("click", e => {
+  const tab = e.target.closest("[data-tab]");
+  if (tab) { showTab(tab.dataset.tab); return; }
+  const chip = e.target.closest("[data-cmd]");
+  if (chip) { selectCommand(+chip.dataset.cmd); return; }
+  const copy = e.target.closest("[data-copy]");
+  if (copy) copyText(copy);
+});
+
+// Commit tab loads types and guidance in parallel with the command index
+$("#diffText").value = "";
+analyzeDiff();
+boot();
+})();
+</script>
+</body>
+</html>
