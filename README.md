@@ -1,14 +1,20 @@
 # GitAssist
 
+**Live site: https://gitassist.netlify.app/**
+
 GitAssist is a single-page web app that helps you work with Git. You describe what you want to do, and it gives you the exact Git commands for your terminal. It can also read a diff and suggest a commit message, show you how to save a diff to a file, and generate `.gitignore` files.
 
 Nothing about Git is hardcoded in the app. Commands, options, descriptions, commit types, commit guidance, and `.gitignore` templates are all fetched from GitHub when the page loads.
 
 ## Quick start
 
+**Option 1: use the live site.** Open https://gitassist.netlify.app/ in any modern browser.
+
+**Option 2: run it locally.**
+
 1. Unzip `GitAssist.zip`.
 2. Open `GitAssist/index.html` in any modern browser (Chrome, Edge, Firefox, Safari).
-3. Wait for the status line at the top to show something like `19 git commands loaded live from github.com/git/git`.
+3. Wait for the status line at the top to show something like `N git commands loaded live from github.com/git/git`.
 
 No installation, build step, or server is needed. You only need an internet connection, because the app reads everything from GitHub.
 
@@ -95,8 +101,8 @@ Angular changes its guidelines file occasionally. If the list is empty, you can 
 **A command in the list is missing.**
 The app shows only commands whose manuals it could read. Reloading usually fixes temporary network failures.
 
-**Windows: the diff file looks garbled.**
-Use the PowerShell command from the save section. It writes UTF-8 with `Out-File -Encoding utf8`. Windows PowerShell's `>` operator can write UTF-16, which other tools may not read.
+**The commit message is not generated after uploading a diff.**
+The app reads UTF-8 and UTF-16 files, with or without a byte-order mark. Windows PowerShell's `>` operator writes UTF-16 by default, so the diff from the save command still works. If you see "No changed files were found", the file is probably not a `git diff` output. The message shows the first line the app read, which helps identify the problem. Re-create the file with the save command for your terminal and upload it again.
 
 ## Limitations
 

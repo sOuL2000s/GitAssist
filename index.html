@@ -592,6 +592,33 @@ function suggest(goal) {
 /* ------------------------------------------------------------------
    Commit message from a diff
    ------------------------------------------------------------------ */
+// Read an uploaded file as bytes and decode it, handling UTF-8 (with or without BOM)
+// and UTF-16 (which Windows PowerShell's ">" operator writes by default).
+function readFileBytes(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result));
+    reader.onerror = () => reject(reader.error || new Error("file read failed"));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+function decodeDiffBytes(b) {
+  if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder("utf-16le").decode(b.subarray(2));
+  if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder("utf-16be").decode(b.subarray(2));
+  if (b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF) return new TextDecoder("utf-8").decode(b.subarray(3));
+  // UTF-16 without a BOM shows up as a NUL byte in every other position
+  let nul = 0;
+  for (let i = 1; i < Math.min(b.length, 400); i += 2) if (b[i] === 0) nul++;
+  if (nul > 10) return new TextDecoder("utf-16le").decode(b);
+  return new TextDecoder("utf-8").decode(b);
+}
+
+async function readDiffFile(file) {
+  const text = decodeDiffBytes(await readFileBytes(file));
+  return text.replace(/\u0000/g, "");                    // drop any stray NULs left by odd encodings
+}
+
 function parseDiff(text) {
   const lines = text.split(/\r?\n/);
   const hasGit = lines.some(l => l.startsWith("diff --git "));
@@ -703,7 +730,8 @@ function analyzeDiff() {
   const d = parseDiff(text);
   if (!d.files.length) {
     state.commit = null;
-    $("#diffSummary").innerHTML = `<p class="warn">No changed files were found in that text. Check that it is a unified diff.</p>`;
+    const first = text.trim().split(/\r?\n/)[0].slice(0, 80);
+    $("#diffSummary").innerHTML = `<p class="warn">No changed files were found. The first line read was: <code>${esc(first)}</code>. Make sure the file is a diff from <code>git diff</code>, or use the save command in the section above.</p>`;
     $("#commitOut").innerHTML = "";
     return;
   }
@@ -929,7 +957,14 @@ $("#reload").addEventListener("click", () => { state.token = $("#token").value.t
 $("#diffText").addEventListener("input", analyzeDiff);
 $("#diffFile").addEventListener("change", async e => {
   const f = e.target.files[0];
-  if (f) { $("#diffText").value = await f.text(); analyzeDiff(); }
+  if (!f) return;
+  try {
+    $("#diffText").value = await readDiffFile(f);
+  } catch (err) {
+    $("#diffSummary").innerHTML = `<p class="warn">Could not read the file: ${esc(err.message)}</p>`;
+    return;
+  }
+  analyzeDiff();
 });
 $("#subj").addEventListener("input", updateCommit);
 $("#body").addEventListener("input", updateCommit);
