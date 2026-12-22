@@ -774,7 +774,7 @@ function updateCommit() {
    Getting the full diff as a file
    ------------------------------------------------------------------ */
 const DIFF_SCOPES = {
-  staged:   { label: "Staged changes (what git commit would save)", args: ["diff", "--staged", "--no-color"] },
+  all:      { label: "All uncommitted changes (staged and unstaged)", args: ["diff", "HEAD", "--no-color"] },
   unstaged: { label: "Unstaged changes (edited, not yet staged)",   args: ["diff", "--no-color"] },
   branch:   { label: "Everything on this branch versus a base branch or commit", base: true },
   last:     { label: "The last commit", args: ["show", "--no-color", "--format=", "HEAD"] }
